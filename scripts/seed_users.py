@@ -36,12 +36,23 @@ def seed_users() -> tuple[int, int]:
     database.ensure_device_location_column()
     created = 0
     skipped = 0
+    sync_passwords = os.getenv("SYNC_DEMO_PASSWORDS", "false").lower() in {
+        "1",
+        "true",
+        "yes",
+    }
     with database.SessionLocal.begin() as session:
         for username, role, environment_name in DEMO_USERS:
             existing = session.scalar(
                 select(UserRow).where(UserRow.username == username)
             )
             if existing is not None:
+                if sync_passwords:
+                    existing.hashed_password = hash_password(
+                        passwords[environment_name]
+                    )
+                    existing.role = role
+                    existing.is_active = True
                 skipped += 1
                 continue
             session.add(

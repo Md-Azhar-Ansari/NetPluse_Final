@@ -2,7 +2,7 @@
 
 **Secure coding capstone:** This repository contains the FastAPI API and React client. Use the React FastAPI mode for the JWT workflow; its default build mode remains compatible with the separate Django app under `Capstone_project`, which is documented in [Capstone_project/README.md](Capstone_project/README.md) and is not modified by the security workflow.
 
-A small FastAPI modular monolith for registering devices and recording offline-transition alerts. Devices and alerts are stored in the local SQLite file `netpulse.db` and survive server restarts. The probe is simulated and does not contact devices.
+A small FastAPI modular monolith for registering devices and recording offline-transition alerts. Local development defaults to SQLite; the Docker Compose deployment uses PostgreSQL with a persistent named volume. The probe is simulated and does not contact devices.
 
 ## Secure coding guide
 
@@ -21,6 +21,18 @@ cp .env.example .env
 
 Set a high-entropy `JWT_SECRET_KEY` and local `DEMO_ADMIN_PASSWORD` and `DEMO_VIEWER_PASSWORD` values in `.env`. Use passwords of at least eight characters for the demo seeder. `.env` is ignored by Git; never put real credentials in source control. If `JWT_SECRET_KEY` is absent, a random in-memory key is generated and existing tokens become invalid after a restart.
 
+### Docker Compose with PostgreSQL
+
+Create `.env` from `.env.example`, then replace every `replace_with_...` value with a unique value. Generate URL-safe secrets in the VM with `python3 -c 'import secrets; print(secrets.token_urlsafe(32))'`. Keep `.env` private and out of Git. Start the three services (PostgreSQL, API and frontend):
+
+```bash
+docker compose up -d --build
+docker compose ps
+docker compose logs --tail=80 api db
+```
+
+Open <http://127.0.0.1:8081/>. Sign in as `Admin` (or `admin`) using `DEMO_ADMIN_PASSWORD` from `.env`. At API startup the seeder creates the Admin and Viewer accounts; Compose also synchronizes those demo accounts' password hashes from `.env`, so changing a password takes effect after the API container is recreated. PostgreSQL data survives container replacement in the `postgres_data` volume. The old SQLite database is not automatically copied into PostgreSQL; migrate its device/alert records separately if they need to be retained.
+
 In the first terminal, seed the two local accounts and run FastAPI:
 
 ```bash
@@ -38,7 +50,7 @@ npm run dev:fastapi
 
 Open <http://127.0.0.1:5173/>. Vite proxies API requests to FastAPI on port 8001. `npm run build:fastapi` builds this JWT mode; plain `npm run build` retains the Django-compatible static build. Swagger UI is at <http://127.0.0.1:8001/docs>, the generated contract at <http://127.0.0.1:8001/openapi.json>, and the public health check at <http://127.0.0.1:8001/health>.
 
-Login returns a 30-minute bearer token held only in browser memory. Refreshing the page requires signing in again. Anyone can create an account from the sign-in page; public registration always creates a Viewer and cannot assign an admin role. Provision the Admin account with the local seeder. Admins can read and write inventory; viewers can read but receive HTTP 403 for writes. FastAPI enforces these rules regardless of which controls the React UI displays.
+Login returns a 30-minute bearer token held only in browser memory. Refreshing the page requires signing in again. Anyone can create an account from the sign-in page; public registration always creates a Viewer and cannot assign an admin role. Provision the Admin account with the local seeder or Compose startup. Admins can read and write inventory; viewers can read but receive HTTP 403 for writes. FastAPI enforces these rules regardless of which controls the React UI displays.
 
 ## Swagger walkthrough
 

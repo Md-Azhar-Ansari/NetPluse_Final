@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -26,7 +26,11 @@ def register(
     request: RegisterRequest,
     session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> UserResponse:
-    if session.scalar(select(UserRow.id).where(UserRow.username == request.username)):
+    if session.scalar(
+        select(UserRow.id).where(
+            func.lower(UserRow.username) == request.username.lower()
+        )
+    ):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="Username is already taken.",
@@ -58,7 +62,9 @@ def login(
     request: LoginRequest,
     session: Annotated[Session, Depends(get_session, scope="function")],
 ) -> TokenResponse:
-    user = session.scalar(select(UserRow).where(UserRow.username == request.username))
+    user = session.scalar(
+        select(UserRow).where(func.lower(UserRow.username) == request.username.lower())
+    )
     valid_password = verify_password(
         request.password.get_secret_value(),
         user.hashed_password if user is not None else None,

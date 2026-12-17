@@ -1,16 +1,21 @@
 from collections.abc import Iterator
+import os
 
 from sqlalchemy import create_engine, inspect
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
+from dotenv import load_dotenv
+
+
+load_dotenv()
 
 
 class Base(DeclarativeBase):
     pass
 
 
-engine = create_engine(
-    "sqlite:///./netpulse.db", connect_args={"check_same_thread": False}
-)
+DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./netpulse.db")
+connect_args = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite:") else {}
+engine = create_engine(DATABASE_URL, connect_args=connect_args, pool_pre_ping=True)
 SessionLocal = sessionmaker(bind=engine)
 
 
